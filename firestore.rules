@@ -1,24 +1,22 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function votingDeadline() {
-      return timestamp.date(2026, 12, 31).time(21, 0, 0, 0);
-    }
-
-    // Votes can be submitted only before 00:00 Moscow time on 01.01.2027.
-    // Vote IDs are SHA-256 hashes of callsigns; raw callsigns are not stored.
-    // Results become readable automatically once the deadline has passed.
+    // Votes are write-once. A second setDoc to the same callsign document
+    // becomes an update and is rejected. Public reads are deliberately disabled.
     match /votes/{voteId} {
       allow create: if
-        request.time < votingDeadline() &&
-        request.resource.data.keys().hasAll(['choices', 'timestamp']) &&
-        request.resource.data.keys().hasOnly(['choices', 'timestamp']) &&
+        request.resource.data.keys().hasAll(['callsign', 'choices', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['callsign', 'choices', 'createdAt']) &&
+        request.resource.data.callsign is string &&
+        request.resource.data.callsign.size() >= 2 &&
+        request.resource.data.callsign.size() <= 40 &&
         request.resource.data.choices is map &&
-        request.resource.data.timestamp == request.time;
-      allow get, list: if request.time >= votingDeadline();
-      allow update, delete: if false;
+        request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
     }
 
+    // Suggestions can be submitted by visitors but only the owner can review
+    // them from the Firebase console. No public reads or edits.
     match /suggestions/{suggestionId} {
       allow create: if
         request.resource.data.keys().hasAll(['category', 'proposer', 'nominee', 'createdAt', 'status']) &&
