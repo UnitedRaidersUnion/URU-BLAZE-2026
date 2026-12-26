@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Votes are write-once. A second setDoc to the same callsign document
+    // becomes an update and is rejected. Public reads are deliberately disabled.
+    match /votes/{voteId} {
+      allow create: if
+        request.resource.data.keys().hasAll(['callsign', 'choices', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['callsign', 'choices', 'createdAt']) &&
+        request.resource.data.callsign is string &&
+        request.resource.data.callsign.size() >= 2 &&
+        request.resource.data.callsign.size() <= 40 &&
+        request.resource.data.choices is map &&
+        request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
+    // Suggestions can be submitted by visitors but only the owner can review
+    // them from the Firebase console. No public reads or edits.
+    match /suggestions/{suggestionId} {
+      allow create: if
+        request.resource.data.keys().hasAll(['category', 'proposer', 'nominee', 'createdAt', 'status']) &&
+        request.resource.data.keys().hasOnly(['category', 'proposer', 'nominee', 'createdAt', 'status']) &&
+        request.resource.data.category is string &&
+        request.resource.data.category.size() > 0 &&
+        request.resource.data.category.size() <= 100 &&
+        request.resource.data.proposer is string &&
+        request.resource.data.proposer.size() >= 2 &&
+        request.resource.data.proposer.size() <= 40 &&
+        request.resource.data.nominee is string &&
+        request.resource.data.nominee.size() >= 2 &&
+        request.resource.data.nominee.size() <= 60 &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+  }
+}
