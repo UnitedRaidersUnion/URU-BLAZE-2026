@@ -25,13 +25,13 @@ section{scroll-margin-top:90px}.section-head{text-align:center;margin:35px 0 34p
 <section id="nominations"><div class="section-head"><div class="eyebrow">The Royal Selection</div><h2>Номинации</h2><p>Выбери достойных — история запомнит имена.</p></div><div class="tabs" id="tabs"></div><div id="nominationPanels"></div></section>
 <section id="units"><div class="section-head"><div class="eyebrow">United Raiders Union</div><h2>Отряды</h2><p>Подразделения, представленные на премии.</p></div><div class="team-strip"><article class="team-card"><div class="team-emblem">75</div><h4>75th Rangers-Regiment</h4></article><article class="team-card"><div class="team-emblem">U</div><h4>Uroboros</h4></article><article class="team-card"><div class="team-emblem">G</div><h4>ОСН «Granite»</h4></article></div></section>
 <section id="vote" class="vote-panel"><div class="eyebrow">Your voice matters</div><h2>Подтверди свой выбор</h2><p>Укажи игровой позывной и отправь голоса. Один голос на позывной.</p><input class="field" id="callsign" maxlength="40" placeholder="Твой позывной / username" autocomplete="off"><button class="vote-submit" id="submitVote">Отправить голоса</button><div class="status" id="voteStatus"></div></section>
-<section class="admin" id="admin"><h2 style="font:24px Cinzel">Панель организатора</h2><p style="color:#b9a8c9">Статистика голосования и предложения кандидатов.</p><button id="refreshAdmin">Обновить данные</button><div id="adminData" style="overflow:auto;margin-top:18px"></div></section>
+<section class="admin" id="admin"><h2 style="font:24px Cinzel">Архив организатора</h2><p style="color:#b9a8c9">Данные голосования и предложения доступны владельцу проекта в защищённой консоли Firebase. Публичная страница не читает базу голосов, чтобы не раскрывать позывные участников.</p><a class="cta" href="https://console.firebase.google.com/project/uru-awards-2026/firestore/databases/-default-/data" target="_blank" rel="noopener">Открыть Firebase Console</a></section>
 </main><footer>URU: BLAZE '26 · ANNUAL NOMINEES AWARDS<br><span style="display:inline-block;margin-top:9px">A NIGHT TO REMEMBER. A LEGACY TO LEAVE.</span></footer>
 <button class="sound" id="soundBtn">♫ <span id="soundLabel">ВКЛЮЧИТЬ МУЗЫКУ</span></button>
-<audio id="bgMusic" loop preload="none" src="music.mp3"></audio>
+
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-import {getFirestore,doc,getDoc,setDoc,serverTimestamp,collection,getDocs,addDoc} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+import {getFirestore,doc,setDoc,serverTimestamp,collection,addDoc} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 const firebaseConfig={apiKey:"AIzaSyCayjg1rcgtC3jfInQPNTfyClMyIPmEgew",authDomain:"uru-awards-2026.firebaseapp.com",projectId:"uru-awards-2026",storageBucket:"uru-awards-2026.firebasestorage.app",messagingSenderId:"916551733087",appId:"1:916551733087:web:6ab37b7db5b7cbf3cc70ea"};
 const app=initializeApp(firebaseConfig),db=getFirestore(app);
 const nominations=[
@@ -47,10 +47,54 @@ const selected={};let activeIndex=0;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function render(){const tabs=document.getElementById("tabs"),panels=document.getElementById("nominationPanels");tabs.replaceChildren();panels.replaceChildren();nominations.forEach((n,i)=>{const t=document.createElement("button");t.className="tab"+(i===activeIndex?" active":"");t.textContent=n.name;t.onclick=()=>{activeIndex=i;render()};tabs.append(t);const p=document.createElement("section");p.className="nomination"+(i===activeIndex?" active":"");p.innerHTML='<div class="nom-title"><h3>'+esc(n.name)+'</h3><p>'+esc(n.desc)+'</p></div>';const cards=document.createElement("div");cards.className="cards";if(n.candidates.length){n.candidates.forEach((name,j)=>{const c=document.createElement("article");c.className="candidate"+(selected[n.id]===name?" selected":"");const initials=name.split(/[^A-Za-zА-Яа-я0-9]+/).filter(Boolean).map(x=>x[0]).slice(0,2).join("").toUpperCase();c.innerHTML='<div class="portrait"><div class="sigil">'+esc(initials)+'</div></div><div class="candidate-info"><div class="rank">NOMINEE '+String(j+1).padStart(2,"0")+'</div><h4>'+esc(name)+'</h4><button class="choose">'+(selected[n.id]===name?"✓ ВЫБРАН":"ВЫБРАТЬ КАНДИДАТА")+'</button></div>';c.querySelector("button").onclick=()=>{selected[n.id]=name;render()};cards.append(c)})}else{cards.innerHTML='<div class="empty-card"><strong>Скоро</strong>Список номинантов готовится организаторами.</div>'}p.append(cards);const s=document.createElement("div");s.className="suggest";s.innerHTML='<h4>Предложить своего кандидата</h4><p>Отправь предложение организаторам на рассмотрение.</p><div class="suggest-form"><input class="field proposer" maxlength="40" placeholder="Твой позывной"><input class="field nominee" maxlength="60" placeholder="Кого предложить?"><button class="send">Отправить</button></div><p class="hint">Предложения проходят проверку организаторами.</p>';s.querySelector(".send").onclick=async()=>{const proposer=s.querySelector(".proposer").value.trim(),nominee=s.querySelector(".nominee").value.trim(),hint=s.querySelector(".hint"),btn=s.querySelector(".send");if(!proposer||!nominee){hint.textContent="Заполни оба поля.";return}btn.disabled=true;hint.textContent="Отправка...";try{await addDoc(collection(db,"suggestions"),{category:n.name,proposer,nominee,createdAt:serverTimestamp(),status:"pending"});hint.textContent="Предложение отправлено.";s.querySelector(".nominee").value=""}catch(e){console.error(e);hint.textContent="Ошибка отправки. Проверь правила Firestore."}finally{btn.disabled=false}};p.append(s);panels.append(p)})}
 render();
-document.getElementById("submitVote").onclick=async()=>{const status=document.getElementById("voteStatus"),btn=document.getElementById("submitVote"),callsign=document.getElementById("callsign").value.trim();if(!callsign){status.textContent="Укажи позывной.";return}if(!Object.keys(selected).length){status.textContent="Выбери хотя бы одного кандидата.";return}btn.disabled=true;status.textContent="Отправка...";try{const id=callsign.toLocaleLowerCase("ru-RU").replace(/[^a-zа-яё0-9_-]/gi,"_");const ref=doc(db,"votes",id),old=await getDoc(ref);if(old.exists()){status.textContent="Голос с таким позывным уже зарегистрирован.";return}await setDoc(ref,{callsign,choices:{...selected},createdAt:serverTimestamp()});status.textContent="Голос принят. Спасибо за участие!";btn.textContent="ГОЛОС ПРИНЯТ"}catch(e){console.error(e);status.textContent="Не удалось отправить голос. Проверь подключение и Firestore Rules."}finally{btn.disabled=false}};
+document.getElementById("submitVote").onclick=async()=>{const status=document.getElementById("voteStatus"),btn=document.getElementById("submitVote"),callsign=document.getElementById("callsign").value.trim();if(!callsign){status.textContent="Укажи позывной.";return}if(!Object.keys(selected).length){status.textContent="Выбери хотя бы одного кандидата.";return}btn.disabled=true;status.textContent="Отправка...";try{const id=callsign.toLocaleLowerCase("ru-RU").replace(/[^a-zа-яё0-9_-]/gi,"_");const ref=doc(db,"votes",id);await setDoc(ref,{callsign,choices:{...selected},createdAt:serverTimestamp()});status.textContent="Голос принят. Спасибо за участие!";btn.textContent="ГОЛОС ПРИНЯТ"}catch(e){console.error(e);status.textContent="Не удалось отправить голос. Проверь подключение и Firestore Rules."}finally{btn.disabled=false}};
 const target=Date.UTC(2026,11,31,21,0,0);function tick(){let ms=Math.max(0,target-Date.now());const vals=[Math.floor(ms/86400000),Math.floor(ms%86400000/3600000),Math.floor(ms%3600000/60000),Math.floor(ms%60000/1000)];["days","hours","minutes","seconds"].forEach((id,i)=>document.getElementById(id).textContent=String(vals[i]).padStart(i===0?3:2,"0"));if(ms===0)document.querySelector(".result-note").textContent="ВРЕМЯ ОБЪЯВЛЕНИЯ РЕЗУЛЬТАТОВ НАСТУПИЛО"}tick();setInterval(tick,1000);
-const music=document.getElementById("bgMusic"),soundBtn=document.getElementById("soundBtn"),soundLabel=document.getElementById("soundLabel");music.volume=.2;let musicOn=false;soundBtn.onclick=async()=>{if(musicOn){music.pause();musicOn=false;soundLabel.textContent="ВКЛЮЧИТЬ МУЗЫКУ"}else{try{await music.play();musicOn=true;soundLabel.textContent="ВЫКЛЮЧИТЬ МУЗЫКУ"}catch(e){soundLabel.textContent="ДОБАВЬ music.mp3"}}};
-let adminClicks=0,adminUnlocked=false;document.getElementById("adminTrigger").onclick=e=>{e.preventDefault();if(++adminClicks>=5){adminClicks=0;if(prompt("Пароль организатора:")==="2026"){adminUnlocked=true;document.getElementById("admin").classList.add("show");loadAdmin()}else alert("Неверный пароль")}};
-document.getElementById("refreshAdmin").onclick=loadAdmin;
-async function loadAdmin(){if(!adminUnlocked)return;const out=document.getElementById("adminData");out.textContent="Загрузка...";try{const [vs,ss]=await Promise.all([getDocs(collection(db,"votes")),getDocs(collection(db,"suggestions"))]);const counts={};vs.forEach(d=>{const choices=d.data().choices||{};Object.entries(choices).forEach(([cat,name])=>{counts[cat]??={};counts[cat][name]=(counts[cat][name]||0)+1})});let html='<h3>Всего голосов: '+vs.size+' · Предложений: '+ss.size+'</h3>';nominations.forEach(n=>{html+='<h3>'+esc(n.name)+'</h3>';const rows=Object.entries(counts[n.id]||{}).sort((a,b)=>b[1]-a[1]);html+=rows.length?rows.map(([name,count])=>'<p>'+esc(name)+' — <b>'+count+'</b></p>').join(""):"<p>Пока нет голосов.</p>"});html+='<h3>Предложения кандидатов</h3>';ss.forEach(d=>{const x=d.data();html+='<p>'+esc(x.category)+' · <b>'+esc(x.nominee)+'</b> · предложил '+esc(x.proposer)+' · '+esc(x.status)+'</p>'});out.innerHTML=html}catch(e){console.error(e);out.textContent="Ошибка загрузки. Проверь правила доступа Firestore."}}
+/* Атмосферная оригинальная музыка создаётся браузером через Web Audio. */
+let audioContext=null, masterGain=null, padOscillators=[], chordTimer=null, musicOn=false, noteIndex=0;
+const soundBtn=document.getElementById("soundBtn"),soundLabel=document.getElementById("soundLabel");
+const chordProgression=[[110,164.81,220,261.63],[98,146.83,196,246.94],[130.81,196,261.63,329.63],[87.31,130.81,174.61,220]];
+async function startMusic(){
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtx){soundLabel.textContent="ЗВУК НЕДОСТУПЕН";return}
+  if(!audioContext){
+    audioContext=new AudioCtx();
+    masterGain=audioContext.createGain();masterGain.gain.value=0.0001;masterGain.connect(audioContext.destination);
+    const filter=audioContext.createBiquadFilter();filter.type="lowpass";filter.frequency.value=850;filter.Q.value=.7;
+    filter.connect(masterGain);
+    const initial=chordProgression[0];
+    padOscillators=initial.map((hz,i)=>{
+      const osc=audioContext.createOscillator(),gain=audioContext.createGain();
+      osc.type=i===3?"sine":"triangle";osc.frequency.value=hz;gain.gain.value=[.13,.09,.07,.035][i];
+      osc.connect(gain);gain.connect(filter);osc.start();return osc;
+    });
+    chordTimer=setInterval(()=>{
+      if(!audioContext||audioContext.state!=="running")return;
+      noteIndex=(noteIndex+1)%chordProgression.length;
+      const chord=chordProgression[noteIndex],now=audioContext.currentTime;
+      padOscillators.forEach((osc,i)=>osc.frequency.setTargetAtTime(chord[i],now,2.4));
+      const bell=audioContext.createOscillator(),bellGain=audioContext.createGain();
+      bell.type="sine";bell.frequency.value=chord[3]*2;
+      bellGain.gain.setValueAtTime(.0001,now);bellGain.gain.exponentialRampToValueAtTime(.018,now+.35);bellGain.gain.exponentialRampToValueAtTime(.0001,now+3.4);
+      bell.connect(bellGain);bellGain.connect(masterGain);bell.start(now);bell.stop(now+3.5);
+    },6500);
+  }
+  await audioContext.resume();
+  masterGain.gain.cancelScheduledValues(audioContext.currentTime);
+  masterGain.gain.setTargetAtTime(.34,audioContext.currentTime,1.8);
+  musicOn=true;soundLabel.textContent="ВЫКЛЮЧИТЬ МУЗЫКУ";
+}
+async function stopMusic(){
+  if(!audioContext)return;
+  masterGain.gain.setTargetAtTime(.0001,audioContext.currentTime,.5);
+  musicOn=false;soundLabel.textContent="ВКЛЮЧИТЬ МУЗЫКУ";
+}
+soundBtn.addEventListener("click",()=>musicOn?stopMusic():startMusic());
+
+/* Скрытая ссылка на защищённую консоль владельца: пять нажатий по логотипу. */
+let adminClicks=0,adminTimer;
+document.getElementById("adminTrigger").addEventListener("click",e=>{
+  e.preventDefault();adminClicks++;clearTimeout(adminTimer);
+  adminTimer=setTimeout(()=>adminClicks=0,1800);
+  if(adminClicks>=5){adminClicks=0;document.getElementById("admin").classList.add("show");}
+});
 </script></body></html>
